@@ -10,6 +10,7 @@ const clearBtn = document.getElementById('clear');
 const statusHookedEl = document.getElementById('status-hooked');
 const statusSniffEl = document.getElementById('status-sniff');
 const statusTracksEl = document.getElementById('status-tracks');
+const statusButtonsEl = document.getElementById('status-buttons');
 const checkTabBtn = document.getElementById('check-tab');
 const TABS_KEY = 'vkad_tabs';
 
@@ -28,6 +29,25 @@ function setStatus(hooked, sniffCount, trackCount) {
   }
   statusSniffEl.textContent = `Перехвачено ответов: ${sniffCount || 0}`;
   statusTracksEl.textContent = `Новых треков на вкладке: ${trackCount || 0}`;
+}
+
+function matchTrackByUrl(src) {
+  const base = String(src || '').split('?')[0];
+  if (!base) return null;
+  return allTracks.find((t) => (t.url || '').split('?')[0] === base) || null;
+}
+
+function showNowPlaying(track, sourceText) {
+  nowPlayingTrack = track;
+  nowPlayingEl.classList.remove('hidden');
+  npTitleEl.textContent = track
+    ? `${track.artist ? track.artist + ' — ' : ''}${track.title || ''}`
+    : sourceText || 'Трек из плеера';
+  npDownloadBtn.disabled = !track;
+  npDownloadBtn.title = track
+    ? 'Скачать текущий трек'
+    : 'Ссылка ещё не получена — нажмите Play на треке';
+  render();
 }
 
 async function refreshStatus() {
@@ -51,8 +71,16 @@ async function refreshStatus() {
   try {
     const resp = await chrome.tabs.sendMessage(tab.id, { type: 'PING' });
     if (resp && resp.ok) {
-      statusHookedEl.textContent = `Скрипты на странице: ✅ работают (треков в разметке: ${resp.rows})`;
+      statusHookedEl.textContent = `Скрипты на странице: ✅ работают (рядов с треками: ${resp.rows})`;
       statusHookedEl.className = 'status__row ok';
+      statusButtonsEl.textContent = `Кнопок ⬇ на странице: ${resp.buttons || 0}`;
+      if (resp.samples && resp.samples.length) {
+        statusButtonsEl.title = resp.samples.join('\n');
+      }
+      if (resp.audioSrc) {
+        const byUrl = matchTrackByUrl(resp.audioSrc);
+        if (byUrl) showNowPlaying(byUrl, '');
+      }
     }
   } catch (e) {
     setStatus(false, state && state.sniffCount, state && state.trackCount);
@@ -96,7 +124,8 @@ async function refreshNowPlaying() {
       best = t;
     }
   }
-  nowPlayingTrack = bestScore >= 2 ? best : null;
+  const byKey = np.key ? allTracks.find((t) => t.key === np.key) : null;
+  nowPlayingTrack = byKey || (bestScore >= 2 ? best : null);
   nowPlayingEl.classList.remove('hidden');
   npTitleEl.textContent = np.text;
   npDownloadBtn.disabled = !nowPlayingTrack;

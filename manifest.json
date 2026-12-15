@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VK Audio Downloader",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Скачивание аудиозаписей из ВКонтакте: ловит ссылки во время прослушивания и добавляет кнопку скачивания к трекам.",
   "permissions": ["storage", "downloads"],
   "host_permissions": [

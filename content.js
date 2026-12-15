@@ -109,17 +109,37 @@
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg && msg.type === 'PING') {
-      sendResponse({
-        ok: true,
-        rows: document.querySelectorAll('.audio_row, .audio_item, [data-full-id], [data-id]').length
-      });
+      const rows = document.querySelectorAll(
+        '.audio_row, .audio_item, [data-full-id], [class*="audio_row" i], [class*="AudioRow"]'
+      );
+      const buttons = document.querySelectorAll('.vkad-dl-btn');
+      const samples = Array.from(document.querySelectorAll('[class*="audio" i]'))
+        .slice(0, 6)
+        .map((el) => String(el.className || '').slice(0, 140));
+      let audioSrc = '';
+      const media = document.querySelector('audio, video');
+      if (media) audioSrc = media.currentSrc || media.src || '';
+      sendResponse({ ok: true, rows: rows.length, buttons: buttons.length, samples, audioSrc });
     }
   });
 
+  async function getTracksMap() {
+    const store = await chrome.storage.local.get(STORAGE_KEY);
+    return store[STORAGE_KEY] || {};
+  }
+
+  function matchByUrl(tracks, src) {
+    const base = String(src || '').split('?')[0];
+    if (!base) return null;
+    for (const t of Object.values(tracks)) {
+      if ((t.url || '').split('?')[0] === base) return t;
+    }
+    return null;
+  }
+
   async function findTrackForRow(row) {
     const key = getTrackKeyFromRow(row);
-    const store = await chrome.storage.local.get(STORAGE_KEY);
-    const tracks = store[STORAGE_KEY] || {};
+    const tracks = await getTracksMap();
     if (key && tracks[key]) return tracks[key];
 
     const text = norm(row.textContent || '');
@@ -177,16 +197,24 @@
     return btn;
   }
 
+  function isAudioRowLike(row) {
+    if (row.getAttribute('data-full-id') || row.dataset.fullId) return true;
+    return /audio/i.test(String(row.className || ''));
+  }
+
   function scanForRows() {
     scanScheduled = false;
     const rows = document.querySelectorAll(
       '.audio_row:not(.vkad-processed), .audio_item:not(.vkad-processed), ' +
-        '[data-full-id]:not(.vkad-processed), [data-id]:not(.vkad-processed)'
+        '[data-full-id]:not(.vkad-processed), [class*="audio_row" i]:not(.vkad-processed), ' +
+        '[class*="AudioRow"]:not(.vkad-processed), [class*="audio-item" i]:not(.vkad-processed)'
     );
     rows.forEach((row) => {
-      if (!getTrackKeyFromRow(row)) return;
-      if (!/audio/i.test(row.className || '')) return;
+      if (!isAudioRowLike(row)) return;
       row.classList.add('vkad-processed');
+      try {
+        if (!row.style.position) row.style.position = 'relative';
+      } catch (e) {}
       const anchor = row.querySelector('.ai_body') || row;
       anchor.appendChild(makeButton());
     });
@@ -199,32 +227,55 @@
   }
 
   const NP_SELECTORS = [
-    '.TopAudioPlayer [class*="title"]',
-    '#top_audio_player .top_audio_player_title',
-    '.audio_page_player [class*="_title"]',
-    '.audio_player [class*="title"]',
-    '[class*="Player"] [class*="title"]'
+    '[class*="Player" i] [class*="itle" i]',
+    '#top_audio_player .top_audio_player_title'
   ];
 
-  function detectNowPlaying() {
-    let text = '';
+  function detectNowPlayingFromDom() {
+    let bestEl = null;
+    let bestTop = -Infinity;
     for (const sel of NP_SELECTORS) {
-      let el = null;
+      let els = [];
       try {
-        el = document.querySelector(sel);
+        els = Array.from(document.querySelectorAll(sel));
       } catch (e) {}
-      if (el) {
+      for (const el of els) {
         const t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
-        if (t.length > 1) {
-          text = t;
-          break;
+        if (t.length < 2) continue;
+        const top = el.getBoundingClientRect ? el.getBoundingClientRect().top : 0;
+        if (top > bestTop) {
+          bestTop = top;
+          bestEl = el;
         }
       }
     }
+    return bestEl ? String(bestEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+
+  async function detectNowPlaying() {
+    let text = '';
+    let key = '';
+
+    let audioSrc = '';
+    try {
+      const media = document.querySelector('audio, video');
+      if (media) audioSrc = media.currentSrc || media.src || '';
+    } catch (e) {}
+
+    if (/^https?:/.test(audioSrc)) {
+      const tracks = await getTracksMap();
+      const found = matchByUrl(tracks, audioSrc);
+      if (found) {
+        key = found.key;
+        text = (found.artist ? found.artist + ' — ' : '') + (found.title || '');
+      }
+    }
+
+    if (!text) text = detectNowPlayingFromDom();
     if (!text || text === lastNowPlayingText) return;
     lastNowPlayingText = text;
     try {
-      chrome.runtime.sendMessage({ type: 'NOW_PLAYING', text: text }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'NOW_PLAYING', text: text, key: key }).catch(() => {});
     } catch (e) {}
   }
 
