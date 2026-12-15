@@ -1,0 +1,54 @@
+.vkad-dl-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  line-height: 26px;
+  text-align: center;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #71aaeb;
+  background: rgba(0, 0, 0, 0.04);
+  opacity: 0;
+  transition: opacity 0.15s ease, background 0.15s ease;
+  z-index: 5;
+  user-select: none;
+  font-size: 14px;
+}
+
+.audio_row:hover .vkad-dl-btn,
+.vkad-dl-btn--done {
+  opacity: 1;
+}
+
+.vkad-dl-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.vkad-dl-btn--done {
+  color: #4bb34b;
+}
+
+.vkad-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%) translateY(16px);
+  background: rgba(0, 0, 0, 0.85);
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  z-index: 99999;
+}
+
+.vkad-toast--visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

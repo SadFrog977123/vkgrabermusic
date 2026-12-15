@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="popup.css" />
+  <title>VK Audio Downloader</title>
+</head>
+<body>
+  <header class="header">
+    <div class="header__title">VK Audio Downloader</div>
+    <div class="header__count" id="count"></div>
+  </header>
+
+  <div class="controls">
+    <input type="text" id="search" placeholder="Поиск по исполнителю или названию…" />
+    <button id="download-all" class="btn btn--primary">Скачать всё</button>
+    <button id="clear" class="btn btn--danger" title="Очистить список">Очистить</button>
+  </div>
+
+  <div id="list" class="list"></div>
+
+  <div id="empty" class="empty hidden">
+    Список пуст.<br />
+    Откройте раздел «Музыка» на vk.com, нажмите Play на треках — ссылки появятся здесь.
+  </div>
+
+  <footer class="footer">
+    Только для личного использования.
+  </footer>
+
+  <script src="popup.js"></script>
+</body>
+</html>

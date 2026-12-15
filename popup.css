@@ -1,0 +1,156 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 380px;
+  max-height: 560px;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 13px;
+  color: #222;
+  background: #fff;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #0077ff;
+  color: #fff;
+}
+
+.header__title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.header__count {
+  opacity: 0.85;
+}
+
+.controls {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #e7e8ec;
+}
+
+#search {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid #dce1e6;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+}
+
+#search:focus {
+  border-color: #71aaeb;
+}
+
+.btn {
+  padding: 6px 10px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.btn--primary {
+  background: #0077ff;
+  color: #fff;
+}
+
+.btn--danger {
+  background: #f0f2f5;
+  color: #99a2ad;
+}
+
+.btn--danger:hover {
+  background: #e64646;
+  color: #fff;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.track__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.track__title {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track__meta {
+  color: #99a2ad;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track__download {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: #f0f2f5;
+  color: #0077ff;
+  cursor: pointer;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.track__download:hover {
+  background: #0077ff;
+  color: #fff;
+}
+
+.track__download:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.empty {
+  padding: 24px 16px;
+  text-align: center;
+  color: #99a2ad;
+  line-height: 1.6;
+}
+
+.hidden {
+  display: none;
+}
+
+.footer {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #99a2ad;
+  border-top: 1px solid #e7e8ec;
+}
