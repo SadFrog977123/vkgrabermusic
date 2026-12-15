@@ -60,6 +60,38 @@ body {
   color: #555;
 }
 
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #eef5ff;
+  border-bottom: 1px solid #dce7f7;
+}
+
+.now-playing.hidden {
+  display: none;
+}
+
+.now-playing__info {
+  flex: 1;
+  min-width: 0;
+}
+
+.now-playing__label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5a8dd6;
+}
+
+.now-playing__title {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .controls {
   display: flex;
   gap: 6px;

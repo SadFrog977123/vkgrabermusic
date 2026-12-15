@@ -13,6 +13,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     touchTab(tabId, { sniffCount: 1, lastSniffAt: Date.now() }).then(() => sendResponse({ ok: true }));
     return true;
   }
+  if (msg && msg.type === 'NOW_PLAYING') {
+    chrome.storage.session
+      .set({ vkad_now_playing: { text: msg.text, at: Date.now() } })
+      .then(() => sendResponse({ ok: true }));
+    return true;
+  }
   if (msg && msg.type === 'SAVE_TRACKS') {
     saveTracks(msg.tracks || [], tabId).then(() => sendResponse({ ok: true }));
     return true;

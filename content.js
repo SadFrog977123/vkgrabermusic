@@ -2,11 +2,20 @@
   const STORAGE_KEY = 'vkad_tracks';
   const knownKeys = new Set();
   let scanScheduled = false;
+  let lastNowPlayingText = null;
 
   if (!window.__VK_AUDIO_DOWNLOADER_INJECTED__) {
     const s = document.createElement('script');
     s.src = chrome.runtime.getURL('inject.js');
     (document.head || document.documentElement).appendChild(s);
+  }
+
+  function norm(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/ё/g, 'е')
+      .replace(/[\s\u00a0]+/g, ' ')
+      .trim();
   }
 
   function decodeEscapes(s) {
@@ -107,6 +116,29 @@
     }
   });
 
+  async function findTrackForRow(row) {
+    const key = getTrackKeyFromRow(row);
+    const store = await chrome.storage.local.get(STORAGE_KEY);
+    const tracks = store[STORAGE_KEY] || {};
+    if (key && tracks[key]) return tracks[key];
+
+    const text = norm(row.textContent || '');
+    let best = null;
+    let bestScore = 0;
+    for (const t of Object.values(tracks)) {
+      let score = 0;
+      const a = norm(t.artist);
+      const ti = norm(t.title);
+      if (a && text.includes(a)) score += 2;
+      if (ti && text.includes(ti)) score += 2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = t;
+      }
+    }
+    return best;
+  }
+
   function getTrackKeyFromRow(row) {
     const candidates = [
       row.getAttribute('data-full-id'),
@@ -125,20 +157,15 @@
   function makeButton() {
     const btn = document.createElement('div');
     btn.className = 'vkad-dl-btn';
-    btn.title = 'Скачать';
+    btn.title = 'Скачать этот трек';
     btn.textContent = '⬇';
     btn.addEventListener('click', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       const row = btn.closest('.audio_row') || btn.closest('.audio_item') || btn.parentElement;
-      const key = row ? getTrackKeyFromRow(row) : '';
-      let track = null;
-      if (key) {
-        const store = await chrome.storage.local.get(STORAGE_KEY);
-        track = (store[STORAGE_KEY] || {})[key];
-      }
+      const track = row ? await findTrackForRow(row) : null;
       if (!track) {
-        showToast('Ссылка ещё не получена. Нажмите Play на треке и попробуйте снова.');
+        showToast('Ссылка ещё не получена. Нажмите Play на этом треке и попробуйте снова.');
         return;
       }
       try {
@@ -158,6 +185,7 @@
     );
     rows.forEach((row) => {
       if (!getTrackKeyFromRow(row)) return;
+      if (!/audio/i.test(row.className || '')) return;
       row.classList.add('vkad-processed');
       const anchor = row.querySelector('.ai_body') || row;
       anchor.appendChild(makeButton());
@@ -170,16 +198,52 @@
     setTimeout(scanForRows, 300);
   }
 
-  const observer = new MutationObserver(() => scheduleScan());
+  const NP_SELECTORS = [
+    '.TopAudioPlayer [class*="title"]',
+    '#top_audio_player .top_audio_player_title',
+    '.audio_page_player [class*="_title"]',
+    '.audio_player [class*="title"]',
+    '[class*="Player"] [class*="title"]'
+  ];
+
+  function detectNowPlaying() {
+    let text = '';
+    for (const sel of NP_SELECTORS) {
+      let el = null;
+      try {
+        el = document.querySelector(sel);
+      } catch (e) {}
+      if (el) {
+        const t = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (t.length > 1) {
+          text = t;
+          break;
+        }
+      }
+    }
+    if (!text || text === lastNowPlayingText) return;
+    lastNowPlayingText = text;
+    try {
+      chrome.runtime.sendMessage({ type: 'NOW_PLAYING', text: text }).catch(() => {});
+    } catch (e) {}
+  }
+
+  const observer = new MutationObserver(() => {
+    scheduleScan();
+    detectNowPlaying();
+  });
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       scheduleScan();
+      detectNowPlaying();
       observer.observe(document.body, { childList: true, subtree: true });
     });
   } else {
     scheduleScan();
+    detectNowPlaying();
     observer.observe(document.body, { childList: true, subtree: true });
   }
+  setInterval(detectNowPlaying, 1500);
 
   let toastEl = null;
   let toastTimer = null;

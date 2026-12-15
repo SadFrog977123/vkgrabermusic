@@ -1,8 +1,3 @@
-.audio_row:has(.vkad-dl-btn),
-[data-full-id]:has(.vkad-dl-btn) {
-  position: relative;
-}
-
 .vkad-dl-btn {
   position: absolute;
   right: 4px;
@@ -15,25 +10,29 @@
   border-radius: 50%;
   cursor: pointer;
   color: #71aaeb;
-  background: rgba(0, 0, 0, 0.04);
-  opacity: 0;
-  transition: opacity 0.15s ease, background 0.15s ease;
-  z-index: 5;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  opacity: 1;
+  transition: background 0.15s ease, color 0.15s ease;
+  z-index: 50;
   user-select: none;
   font-size: 14px;
 }
 
-.audio_row:hover .vkad-dl-btn,
-.vkad-dl-btn--done {
-  opacity: 1;
-}
-
 .vkad-dl-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
+  background: #0077ff;
+  color: #fff;
 }
 
 .vkad-dl-btn--done {
-  color: #4bb34b;
+  background: #4bb34b;
+  color: #fff;
+}
+
+.audio_row:has(.vkad-dl-btn),
+.audio_item:has(.vkad-dl-btn),
+[data-full-id]:has(.vkad-dl-btn) {
+  position: relative;
 }
 
 .vkad-toast {

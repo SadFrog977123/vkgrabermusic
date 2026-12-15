@@ -61,6 +61,60 @@ async function refreshStatus() {
 
 checkTabBtn.addEventListener('click', refreshStatus);
 
+const nowPlayingEl = document.getElementById('now-playing');
+const npTitleEl = document.getElementById('np-title');
+const npDownloadBtn = document.getElementById('np-download');
+let nowPlayingTrack = null;
+
+function normText(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[\s\u00a0]+/g, ' ')
+    .trim();
+}
+
+async function refreshNowPlaying() {
+  const store = await chrome.storage.session.get('vkad_now_playing');
+  const np = store['vkad_now_playing'];
+  if (!np || !np.text) {
+    nowPlayingEl.classList.add('hidden');
+    nowPlayingTrack = null;
+    return;
+  }
+  const text = normText(np.text);
+  let best = null;
+  let bestScore = 0;
+  for (const t of allTracks) {
+    let score = 0;
+    const a = normText(t.artist);
+    const ti = normText(t.title);
+    if (a && text.includes(a)) score += 2;
+    if (ti && text.includes(ti)) score += 2;
+    if (score > bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  nowPlayingTrack = bestScore >= 2 ? best : null;
+  nowPlayingEl.classList.remove('hidden');
+  npTitleEl.textContent = np.text;
+  npDownloadBtn.disabled = !nowPlayingTrack;
+  npDownloadBtn.title = nowPlayingTrack
+    ? 'Скачать текущий трек'
+    : 'Ссылка ещё не получена — нажмите Play на треке';
+  render();
+}
+
+npDownloadBtn.addEventListener('click', async () => {
+  if (!nowPlayingTrack) return;
+  npDownloadBtn.disabled = true;
+  try {
+    await chrome.runtime.sendMessage({ type: 'DOWNLOAD', track: nowPlayingTrack });
+  } catch (e) {}
+  setTimeout(() => (npDownloadBtn.disabled = false), 1000);
+});
+
 function formatDuration(seconds) {
   if (!seconds) return '';
   const m = Math.floor(seconds / 60);
@@ -88,7 +142,9 @@ function render() {
 
     const title = document.createElement('div');
     title.className = 'track__title';
-    title.textContent = track.title || 'Без названия';
+    const isNow = nowPlayingTrack && track.key === nowPlayingTrack.key;
+    title.textContent = (isNow ? '▶ ' : '') + (track.title || 'Без названия');
+    if (isNow) title.style.color = '#0077ff';
 
     const meta = document.createElement('div');
     meta.className = 'track__meta';
@@ -131,6 +187,7 @@ async function load() {
   allTracks = Object.values(map).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
   render();
   refreshStatus();
+  refreshNowPlaying();
 }
 
 searchEl.addEventListener('input', render);
@@ -163,6 +220,7 @@ clearBtn.addEventListener('click', async () => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[STORAGE_KEY]) load();
+  if (area === 'session' && changes['vkad_now_playing']) refreshNowPlaying();
 });
 
 load();
