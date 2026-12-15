@@ -1,9 +1,20 @@
 const STORAGE_KEY = 'vkad_tracks';
+const TABS_KEY = 'vkad_tabs';
 const MAX_TRACKS = 3000;
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const tabId = sender && sender.tab ? sender.tab.id : null;
+
+  if (msg && msg.type === 'PAGE_HOOKED') {
+    touchTab(tabId, { hooked: true }).then(() => sendResponse({ ok: true }));
+    return true;
+  }
+  if (msg && msg.type === 'SNIFF_EVENT') {
+    touchTab(tabId, { sniffCount: 1, lastSniffAt: Date.now() }).then(() => sendResponse({ ok: true }));
+    return true;
+  }
   if (msg && msg.type === 'SAVE_TRACKS') {
-    saveTracks(msg.tracks || []).then(() => sendResponse({ ok: true }));
+    saveTracks(msg.tracks || [], tabId).then(() => sendResponse({ ok: true }));
     return true;
   }
   if (msg && msg.type === 'DOWNLOAD') {
@@ -14,7 +25,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
-async function saveTracks(incoming) {
+async function touchTab(tabId, fields) {
+  if (!tabId) return;
+  const store = await chrome.storage.session.get(TABS_KEY);
+  const tabs = store[TABS_KEY] || {};
+  const cur = tabs[tabId] || { hooked: false, sniffCount: 0, trackCount: 0, lastSniffAt: 0, lastTrackAt: 0 };
+  if (fields.hooked) cur.hooked = true;
+  if (fields.sniffCount) cur.sniffCount += fields.sniffCount;
+  if (fields.lastSniffAt) cur.lastSniffAt = fields.lastSniffAt;
+  if (fields.trackCount) cur.trackCount += fields.trackCount;
+  if (fields.lastTrackAt) cur.lastTrackAt = fields.lastTrackAt;
+  tabs[tabId] = cur;
+  await chrome.storage.session.set({ [TABS_KEY]: tabs });
+}
+
+async function saveTracks(incoming, tabId) {
   const store = await chrome.storage.local.get(STORAGE_KEY);
   const tracks = store[STORAGE_KEY] || {};
   for (const t of incoming) {
@@ -32,6 +57,7 @@ async function saveTracks(incoming) {
     await chrome.storage.local.set({ [STORAGE_KEY]: tracks });
   }
   await updateBadge();
+  await touchTab(tabId, { trackCount: incoming.length, lastTrackAt: Date.now() });
 }
 
 async function updateBadge() {

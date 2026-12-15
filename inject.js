@@ -2,22 +2,32 @@
   if (window.__VK_AUDIO_DOWNLOADER_INJECTED__) return;
   window.__VK_AUDIO_DOWNLOADER_INJECTED__ = true;
 
-  const MAX_TEXT_LENGTH = 4000000;
+  const MAX_TEXT_LENGTH = 2000000;
 
-  function send(text, src) {
-    if (!text || text.indexOf('vkuseraudio.net') === -1) return;
+  function post(type, extra) {
     try {
-      window.postMessage(
-        {
-          source: 'vk-audio-downloader',
-          type: 'SNIFF',
-          text: text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) : text,
-          src: String(src || '')
-        },
-        '*'
-      );
+      window.postMessage(Object.assign({ source: 'vk-audio-downloader', type: type }, extra || {}), '*');
     } catch (e) {}
   }
+
+  function interesting(text) {
+    if (!text) return false;
+    if (text.indexOf('vkuseraudio') !== -1) return true;
+    if (text.indexOf('.mp3') !== -1) return true;
+    return text.indexOf('"artist"') !== -1 && text.indexOf('"title"') !== -1;
+  }
+
+  function send(text, src) {
+    if (!interesting(text)) return;
+    post('SNIFF', {
+      text: text.length > MAX_TEXT_LENGTH ? text.slice(0, MAX_TEXT_LENGTH) : text,
+      src: String(src || '')
+    });
+  }
+
+  post('HOOKED');
+  setTimeout(() => post('HOOKED'), 700);
+  setTimeout(() => post('HOOKED'), 2500);
 
   const origOpen = XMLHttpRequest.prototype.open;
   const origSend = XMLHttpRequest.prototype.send;

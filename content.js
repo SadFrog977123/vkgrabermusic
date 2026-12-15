@@ -1,8 +1,13 @@
 (() => {
   const STORAGE_KEY = 'vkad_tracks';
-  const MAX_TRACKS = 3000;
   const knownKeys = new Set();
   let scanScheduled = false;
+
+  if (!window.__VK_AUDIO_DOWNLOADER_INJECTED__) {
+    const s = document.createElement('script');
+    s.src = chrome.runtime.getURL('inject.js');
+    (document.head || document.documentElement).appendChild(s);
+  }
 
   function decodeEscapes(s) {
     if (!s) return '';
@@ -14,9 +19,11 @@
       .replace(/\\\\/g, '\\');
   }
 
-  function extractTracks(text) {
+  const urlRe = /"(?:url|download_url)":"(https:(?:[^"\\]|\\.)*?(?:vkuseraudio\.(?:net|com)|\.mp3)(?:[^"\\]|\\.)*)"/g;
+
+  function extractFromText(text) {
     const results = new Map();
-    const urlRe = /"(?:url|download_url)":"((?:[^"\\]|\\.)*?vkuseraudio\.net(?:[^"\\]|\\.)*)"/g;
+    urlRe.lastIndex = 0;
     let m;
     while ((m = urlRe.exec(text))) {
       const url = decodeEscapes(m[1]);
@@ -49,38 +56,70 @@
         savedAt: Date.now()
       });
     }
-    return Array.from(results.values());
+    return results;
+  }
+
+  function extractTracks(text) {
+    const variants = [text, text.replace(/\\(["\\/])/g, '$1')];
+    const merged = new Map();
+    for (const variant of variants) {
+      for (const [key, track] of extractFromText(variant)) {
+        if (!merged.has(key)) merged.set(key, track);
+      }
+    }
+    return Array.from(merged.values());
   }
 
   window.addEventListener('message', (e) => {
     if (e.source !== window) return;
     const data = e.data;
-    if (!data || data.source !== 'vk-audio-downloader' || data.type !== 'SNIFF') return;
-    const tracks = extractTracks(data.text);
-    const fresh = tracks.filter((t) => !knownKeys.has(t.key));
-    if (!fresh.length) return;
-    fresh.forEach((t) => knownKeys.add(t.key));
-    try {
-      chrome.runtime.sendMessage({ type: 'SAVE_TRACKS', tracks: fresh }).catch(() => {});
-    } catch (e) {}
-    scheduleScan();
+    if (!data || data.source !== 'vk-audio-downloader') return;
+
+    if (data.type === 'HOOKED') {
+      try {
+        chrome.runtime.sendMessage({ type: 'PAGE_HOOKED' }).catch(() => {});
+      } catch (e) {}
+      return;
+    }
+
+    if (data.type === 'SNIFF') {
+      try {
+        chrome.runtime.sendMessage({ type: 'SNIFF_EVENT' }).catch(() => {});
+      } catch (e) {}
+      const tracks = extractTracks(data.text);
+      const fresh = tracks.filter((t) => !knownKeys.has(t.key));
+      fresh.forEach((t) => knownKeys.add(t.key));
+      if (fresh.length) {
+        try {
+          chrome.runtime.sendMessage({ type: 'SAVE_TRACKS', tracks: fresh }).catch(() => {});
+        } catch (e) {}
+      }
+      scheduleScan();
+    }
+  });
+
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (msg && msg.type === 'PING') {
+      sendResponse({
+        ok: true,
+        rows: document.querySelectorAll('.audio_row, .audio_item, [data-full-id], [data-id]').length
+      });
+    }
   });
 
   function getTrackKeyFromRow(row) {
-    const raw =
-      row.getAttribute('data-full-id') ||
-      row.getAttribute('data-audio-id') ||
-      row.dataset.audioId ||
-      row.dataset.fullId ||
-      '';
-    return raw.trim();
-  }
-
-  function findAnchorRow(node) {
-    if (node.nodeType !== 1) return null;
-    if (node.classList && node.classList.contains('audio_row')) return node;
-    if (node.querySelector) return node.querySelector('.audio_row');
-    return null;
+    const candidates = [
+      row.getAttribute('data-full-id'),
+      row.getAttribute('data-audio-id'),
+      row.getAttribute('data-id'),
+      row.dataset.audioId,
+      row.dataset.fullId
+    ];
+    for (const c of candidates) {
+      const v = c && String(c).trim();
+      if (v && /^\d+_-?\d+$/.test(v)) return v;
+    }
+    return '';
   }
 
   function makeButton() {
@@ -91,7 +130,7 @@
     btn.addEventListener('click', async (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      const row = btn.closest('.audio_row');
+      const row = btn.closest('.audio_row') || btn.closest('.audio_item') || btn.parentElement;
       const key = row ? getTrackKeyFromRow(row) : '';
       let track = null;
       if (key) {
@@ -102,7 +141,9 @@
         showToast('Ссылка ещё не получена. Нажмите Play на треке и попробуйте снова.');
         return;
       }
-      chrome.runtime.sendMessage({ type: 'DOWNLOAD', track: track }).catch(() => {});
+      try {
+        chrome.runtime.sendMessage({ type: 'DOWNLOAD', track: track }).catch(() => {});
+      } catch (e) {}
       btn.classList.add('vkad-dl-btn--done');
       setTimeout(() => btn.classList.remove('vkad-dl-btn--done'), 1500);
     });
@@ -112,13 +153,14 @@
   function scanForRows() {
     scanScheduled = false;
     const rows = document.querySelectorAll(
-      '.audio_row:not(.vkad-processed), [data-full-id]:not(.vkad-processed):not(.audio_row)'
+      '.audio_row:not(.vkad-processed), .audio_item:not(.vkad-processed), ' +
+        '[data-full-id]:not(.vkad-processed), [data-id]:not(.vkad-processed)'
     );
     rows.forEach((row) => {
       if (!getTrackKeyFromRow(row)) return;
       row.classList.add('vkad-processed');
-      const btn = makeButton();
-      row.appendChild(btn);
+      const anchor = row.querySelector('.ai_body') || row;
+      anchor.appendChild(makeButton());
     });
   }
 
@@ -129,10 +171,15 @@
   }
 
   const observer = new MutationObserver(() => scheduleScan());
-  document.addEventListener('DOMContentLoaded', () => {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      scheduleScan();
+      observer.observe(document.body, { childList: true, subtree: true });
+    });
+  } else {
     scheduleScan();
     observer.observe(document.body, { childList: true, subtree: true });
-  });
+  }
 
   let toastEl = null;
   let toastTimer = null;

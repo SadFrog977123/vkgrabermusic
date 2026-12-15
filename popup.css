@@ -33,6 +33,33 @@ body {
   opacity: 0.85;
 }
 
+.status {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e7e8ec;
+  background: #f7f8fa;
+}
+
+.status__row {
+  font-size: 12px;
+  color: #555;
+  margin-bottom: 4px;
+}
+
+.status__row.ok {
+  color: #2d8a2d;
+}
+
+.status__row.bad {
+  color: #c23a3a;
+}
+
+#check-tab {
+  margin-top: 2px;
+  background: #fff;
+  border: 1px solid #dce1e6;
+  color: #555;
+}
+
 .controls {
   display: flex;
   gap: 6px;

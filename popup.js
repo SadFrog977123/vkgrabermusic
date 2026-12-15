@@ -7,6 +7,59 @@ const countEl = document.getElementById('count');
 const searchEl = document.getElementById('search');
 const downloadAllBtn = document.getElementById('download-all');
 const clearBtn = document.getElementById('clear');
+const statusHookedEl = document.getElementById('status-hooked');
+const statusSniffEl = document.getElementById('status-sniff');
+const statusTracksEl = document.getElementById('status-tracks');
+const checkTabBtn = document.getElementById('check-tab');
+const TABS_KEY = 'vkad_tabs';
+
+async function getActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab || null;
+}
+
+function setStatus(hooked, sniffCount, trackCount) {
+  if (hooked) {
+    statusHookedEl.textContent = 'Скрипты на странице: ✅ работают';
+    statusHookedEl.className = 'status__row ok';
+  } else {
+    statusHookedEl.textContent = 'Скрипты на странице: ❌ не запущены — обновите вкладку (F5)';
+    statusHookedEl.className = 'status__row bad';
+  }
+  statusSniffEl.textContent = `Перехвачено ответов: ${sniffCount || 0}`;
+  statusTracksEl.textContent = `Новых треков на вкладке: ${trackCount || 0}`;
+}
+
+async function refreshStatus() {
+  const tab = await getActiveTab();
+  if (!tab) {
+    setStatus(false, 0, 0);
+    return;
+  }
+  const isVkPage = /^https:\/\/(m\.)?(vk\.(com|ru))\//.test(tab.url || '');
+  if (!isVkPage) {
+    statusHookedEl.textContent = 'Откройте страницу музыки на vk.ru или vk.com';
+    statusHookedEl.className = 'status__row bad';
+    statusSniffEl.textContent = '';
+    statusTracksEl.textContent = '';
+    return;
+  }
+  const store = await chrome.storage.session.get(TABS_KEY);
+  const state = (store[TABS_KEY] || {})[tab.id];
+  setStatus(state && state.hooked, state && state.sniffCount, state && state.trackCount);
+
+  try {
+    const resp = await chrome.tabs.sendMessage(tab.id, { type: 'PING' });
+    if (resp && resp.ok) {
+      statusHookedEl.textContent = `Скрипты на странице: ✅ работают (треков в разметке: ${resp.rows})`;
+      statusHookedEl.className = 'status__row ok';
+    }
+  } catch (e) {
+    setStatus(false, state && state.sniffCount, state && state.trackCount);
+  }
+}
+
+checkTabBtn.addEventListener('click', refreshStatus);
 
 function formatDuration(seconds) {
   if (!seconds) return '';
@@ -77,6 +130,7 @@ async function load() {
   const map = store[STORAGE_KEY] || {};
   allTracks = Object.values(map).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
   render();
+  refreshStatus();
 }
 
 searchEl.addEventListener('input', render);
