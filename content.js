@@ -119,7 +119,28 @@
       let audioSrc = '';
       const media = document.querySelector('audio, video');
       if (media) audioSrc = media.currentSrc || media.src || '';
-      sendResponse({ ok: true, rows: rows.length, buttons: buttons.length, samples, audioSrc });
+      sendResponse({
+        ok: true,
+        rows: rows.length,
+        durationRows: findRowsByDuration().length,
+        buttons: buttons.length,
+        samples,
+        audioSrc
+      });
+    }
+    if (msg && msg.type === 'DEBUG') {
+      const samples = Array.from(document.querySelectorAll('[class*="audio" i]'))
+        .slice(0, 15)
+        .map((el) => ({ tag: el.tagName, cls: String(el.className || '').slice(0, 150) }));
+      const rows = findRowsByDuration();
+      const rowSamples = rows.slice(0, 3).map((r) => r.outerHTML.slice(0, 400));
+      sendResponse({
+        ok: true,
+        url: location.href,
+        samples,
+        durationRows: rows.length,
+        rowSamples
+      });
     }
   });
 
@@ -202,15 +223,76 @@
     return /audio/i.test(String(row.className || ''));
   }
 
+  const DUR_RE = /^\d{1,2}:\d{2}$/;
+  const DUR_ANY_RE = /\b\d{1,2}:\d{2}\b/g;
+
+  function findRowsByDuration() {
+    const results = [];
+    const seen = new Set();
+    let walker;
+    try {
+      walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+        acceptNode(n) {
+          return DUR_RE.test(String(n.textContent || '').trim())
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_REJECT;
+        }
+      });
+    } catch (e) {
+      return results;
+    }
+    let node;
+    while ((node = walker.nextNode())) {
+      let row = node.parentElement;
+      if (!row) continue;
+      let steps = 0;
+      while (row.parentElement && row.parentElement !== document.body && steps < 6) {
+        const parent = row.parentElement;
+        let h = 0;
+        try {
+          h = parent.getBoundingClientRect().height;
+        } catch (e) {}
+        if (h === 0 || h > 90) break;
+        const durCount = (parent.textContent.match(DUR_ANY_RE) || []).length;
+        if (durCount > 1) break;
+        row = parent;
+        steps++;
+      }
+      if (seen.has(row)) continue;
+      seen.add(row);
+      results.push(row);
+    }
+    return results;
+  }
+
   function scanForRows() {
     scanScheduled = false;
-    const rows = document.querySelectorAll(
-      '.audio_row:not(.vkad-processed), .audio_item:not(.vkad-processed), ' +
-        '[data-full-id]:not(.vkad-processed), [class*="audio_row" i]:not(.vkad-processed), ' +
-        '[class*="AudioRow"]:not(.vkad-processed), [class*="audio-item" i]:not(.vkad-processed)'
-    );
-    rows.forEach((row) => {
-      if (!isAudioRowLike(row)) return;
+    const processed = new Set();
+    const candidates = [];
+
+    document
+      .querySelectorAll(
+        '.audio_row:not(.vkad-processed), .audio_item:not(.vkad-processed), ' +
+          '[data-full-id]:not(.vkad-processed), [class*="audio_row" i]:not(.vkad-processed), ' +
+          '[class*="AudioRow"]:not(.vkad-processed), [class*="audio-item" i]:not(.vkad-processed)'
+      )
+      .forEach((row) => {
+        if (!isAudioRowLike(row)) return;
+        processed.add(row);
+        candidates.push(row);
+      });
+
+    findRowsByDuration().forEach((row) => {
+      if (processed.has(row) || row.classList.contains('vkad-processed')) return;
+      if (row.querySelector('.vkad-dl-btn')) {
+        row.classList.add('vkad-processed');
+        return;
+      }
+      processed.add(row);
+      candidates.push(row);
+    });
+
+    candidates.forEach((row) => {
       row.classList.add('vkad-processed');
       try {
         if (!row.style.position) row.style.position = 'relative';
@@ -294,6 +376,10 @@
     detectNowPlaying();
     observer.observe(document.body, { childList: true, subtree: true });
   }
+  document.addEventListener('play', () => {
+    detectNowPlaying();
+    scheduleScan();
+  }, true);
   setInterval(detectNowPlaying, 1500);
 
   let toastEl = null;

@@ -89,6 +89,26 @@ async function refreshStatus() {
 
 checkTabBtn.addEventListener('click', refreshStatus);
 
+const debugCopyBtn = document.getElementById('debug-copy');
+debugCopyBtn.addEventListener('click', async () => {
+  const tab = await getActiveTab();
+  if (!tab) return;
+  let debug;
+  try {
+    debug = await chrome.tabs.sendMessage(tab.id, { type: 'DEBUG' });
+  } catch (e) {
+    debug = { error: String(e) };
+  }
+  const text = JSON.stringify(debug, null, 1);
+  try {
+    await navigator.clipboard.writeText(text);
+    debugCopyBtn.textContent = 'Скопировано!';
+  } catch (e) {
+    debugCopyBtn.textContent = 'Ошибка копирования';
+  }
+  setTimeout(() => (debugCopyBtn.textContent = 'Скопировать отладку'), 2500);
+});
+
 const nowPlayingEl = document.getElementById('now-playing');
 const npTitleEl = document.getElementById('np-title');
 const npDownloadBtn = document.getElementById('np-download');
