@@ -111,8 +111,11 @@
 
   function scanForRows() {
     scanScheduled = false;
-    const rows = document.querySelectorAll('.audio_row:not(.vkad-processed)');
+    const rows = document.querySelectorAll(
+      '.audio_row:not(.vkad-processed), [data-full-id]:not(.vkad-processed):not(.audio_row)'
+    );
     rows.forEach((row) => {
+      if (!getTrackKeyFromRow(row)) return;
       row.classList.add('vkad-processed');
       const btn = makeButton();
       row.appendChild(btn);

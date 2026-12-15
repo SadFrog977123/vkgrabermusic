@@ -1,3 +1,8 @@
+.audio_row:has(.vkad-dl-btn),
+[data-full-id]:has(.vkad-dl-btn) {
+  position: relative;
+}
+
 .vkad-dl-btn {
   position: absolute;
   right: 4px;

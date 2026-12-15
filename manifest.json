@@ -6,7 +6,9 @@
   "permissions": ["storage", "downloads"],
   "host_permissions": [
     "https://vk.com/*",
-    "https://*.vk.com/*"
+    "https://*.vk.com/*",
+    "https://vk.ru/*",
+    "https://*.vk.ru/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -29,14 +31,14 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://vk.com/*", "https://*.vk.com/*"],
+      "matches": ["https://vk.com/*", "https://*.vk.com/*", "https://vk.ru/*", "https://*.vk.ru/*"],
       "js": ["inject.js"],
       "run_at": "document_start",
       "world": "MAIN",
       "all_frames": true
     },
     {
-      "matches": ["https://vk.com/*", "https://*.vk.com/*"],
+      "matches": ["https://vk.com/*", "https://*.vk.com/*", "https://vk.ru/*", "https://*.vk.ru/*"],
       "js": ["content.js"],
       "css": ["content.css"],
       "run_at": "document_start",
